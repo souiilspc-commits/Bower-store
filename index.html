@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Power Store</title>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1b1640;--card:#282158;--line:#3d3480;--text:#f3f1ff;--muted:#b4adde;--power:#ffc531}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Readex Pro',Tahoma,sans-serif;background:var(--bg);color:var(--text);max-width:720px;margin:auto;padding:20px 16px 48px}
+header{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+.logo{width:56px;height:56px;border-radius:50%;background:var(--power);color:var(--bg);display:grid;place-items:center;font-size:32px}
+h1{font-size:1.8rem;direction:ltr}
+header p,.info p{color:var(--muted);font-size:.85rem}
+input{width:100%;padding:13px 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit}
+nav{display:flex;gap:8px;overflow-x:auto;margin:14px 0}
+button,.get{font:inherit;cursor:pointer;border:1px solid var(--line);background:none;color:var(--text);border-radius:99px;padding:8px 16px;white-space:nowrap;text-decoration:none}
+nav button[aria-pressed=true],.get{background:var(--power);border-color:var(--power);color:var(--bg);font-weight:700}
+.app{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.icon{width:60px;height:60px;flex:none;border-radius:16px;background:var(--card);display:grid;place-items:center;font-size:30px}
+.info{flex:1;min-width:0}
+.info h2{font-size:1rem}
+.empty{text-align:center;color:var(--muted);padding:40px 0}
+form{display:grid;gap:10px;background:var(--card);padding:16px;border-radius:16px;margin-bottom:16px}
+form[hidden]{display:none}
+form input{background:var(--bg)}
+#add{width:100%;margin-bottom:14px}
+#msg{color:var(--power);font-size:.9rem;margin-bottom:8px}
+:focus-visible{outline:2px solid var(--power);outline-offset:2px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" aria-hidden="true">⏻</div>
+  <div><h1>Power Store</h1><p>تطبيقاتك وألعابك بمكان واحد</p></div>
+</header>
+<button id="add">＋ ارفع تطبيقك</button>
+<form id="form" hidden>
+  <input name="name" placeholder="اسم التطبيق" maxlength="40" required aria-label="اسم التطبيق">
+  <input name="desc" placeholder="وصف قصير" maxlength="100" required aria-label="وصف">
+  <input name="cat" placeholder="القسم (ألعاب، أدوات...)" maxlength="20" required aria-label="القسم">
+  <input name="url" type="url" placeholder="رابط التطبيق https://" pattern="https://.+" maxlength="500" required aria-label="الرابط">
+  <button class="get">ابعت للمراجعة</button>
+</form>
+<p id="msg" role="status"></p>
+<input id="q" type="search" placeholder="دوّر على تطبيق..." aria-label="بحث">
+<nav id="cats"></nav>
+<main id="list"></main>
+
+<script>
+// ===== ضيف تطبيقاتك هون =====
+// url: رابط التطبيق أو ملف APK ويبدأ بـ https://
+const APPS = [
+  // مثال: {name:"اسم التطبيق", icon:"📦", cat:"أدوات", desc:"وصف قصير", url:"https://..."},
+];
+
+const $ = id => document.getElementById(id);
+let cat = "الكل";
+
+function draw(){
+  const q = $("q").value.trim().toLowerCase();
+  const found = APPS.filter(a => (cat==="الكل" || a.cat===cat) &&
+    (a.name+" "+a.desc).toLowerCase().includes(q));
+  $("list").replaceChildren(...found.map(row));
+  if(!found.length) $("list").append(el("p","empty",APPS.length ? "ما في شي بهالاسم. جرّب كلمة ثانية." : "لسا ما في تطبيقات. ارفع أول واحد."));
+}
+
+function el(tag, cls, text){
+  const e = document.createElement(tag);
+  e.className = cls; e.textContent = text || "";
+  return e;
+}
+function row(a){
+  const r = el("article","app"), info = el("div","info");
+  info.append(el("h2","",a.name), el("p","",a.desc));
+  r.append(el("div","icon",a.icon || "📦"), info);
+  if(String(a.url).startsWith("https://")){
+    const get = el("a","get","نزّل");
+    get.href = a.url; get.rel = "noopener"; get.target = "_blank";
+    r.append(get);
+  }
+  return r;
+}
+
+function drawCats(){
+  $("cats").replaceChildren(...["الكل", ...new Set(APPS.map(a => a.cat))].map(c => {
+    const b = el("button","",c);
+    b.setAttribute("aria-pressed", c===cat);
+    b.onclick = () => { cat = c; drawCats(); draw(); };
+    return b;
+  }));
+}
+$("q").oninput = draw;
+$("add").onclick = () => $("form").hidden = !$("form").hidden;
+drawCats();
+draw();
+
+// ===== حط إعدادات Firebase هون =====
+const firebaseConfig = { apiKey:"", authDomain:"", projectId:"", appId:"" };
+
+let send = null;
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  if(!send){ $("msg").textContent = "الرفع لسا مش شغال."; return; }
+  const btn = $("form").querySelector("button");
+  btn.disabled = true;
+  try{
+    await send(Object.fromEntries(new FormData($("form"))));
+    $("form").reset(); $("form").hidden = true;
+    $("msg").textContent = "وصلنا! بطلع بالمتجر بعد الموافقة.";
+  }catch(err){
+    $("msg").textContent = "ما انبعت. تأكد من النت والرابط وجرّب كمان مرة.";
+  }
+  btn.disabled = false;
+};
+
+async function connect(){
+  if(!firebaseConfig.apiKey) return;
+  const base = "https://www.gstatic.com/firebasejs/10.12.2/";
+  const {initializeApp} = await import(base+"firebase-app.js");
+  const f = await import(base+"firebase-firestore.js");
+  const col = f.collection(f.getFirestore(initializeApp(firebaseConfig)), "apps");
+  send = d => f.addDoc(col, {...d, approved:false});
+  const snap = await f.getDocs(f.query(col, f.where("approved","==",true)));
+  snap.forEach(x => APPS.push(x.data()));
+  drawCats(); draw();
+}
+connect().catch(() => $("msg").textContent = "ما قدرنا نحمّل تطبيقات الناس.");
+</script>
+</body>
+</html>
