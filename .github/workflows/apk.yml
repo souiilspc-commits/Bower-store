@@ -1,0 +1,132 @@
+name: Build APK
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.7" }
+      - name: Write project
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          mkdir -p app/src/main/java/com/bower/store app/src/main/res/drawable
+          echo "$KEYSTORE_B64" | base64 -d > app/bower.keystore
+          echo 'android.useAndroidX=true' > gradle.properties
+          cat > settings.gradle <<'X'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          X
+          cat > app/build.gradle <<'X'
+          plugins { id 'com.android.application' version '8.5.2' }
+          android {
+            namespace 'com.bower.store'
+            compileSdk 34
+            defaultConfig { applicationId 'com.bower.store'; minSdk 23; targetSdk 34; versionCode 2; versionName '2.0' }
+            signingConfigs { release { storeFile file('bower.keystore'); storePassword 'bowerstore'; keyAlias 'bower'; keyPassword 'bowerstore' } }
+            buildTypes { release { signingConfig signingConfigs.release } }
+          }
+          dependencies { implementation 'com.google.android.gms:play-services-auth:21.2.0' }
+          X
+          cat > app/src/main/res/drawable/icon.xml <<'X'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="96dp" android:height="96dp" android:viewportWidth="88" android:viewportHeight="88">
+            <path android:fillColor="#5B6CFA" android:pathData="M44,2a42,42 0,1 0,0.1 0z"/>
+            <group android:rotation="14" android:pivotX="44" android:pivotY="44">
+              <path android:strokeColor="#FFFFFF" android:strokeWidth="4" android:pathData="M35,19h18a6,6 0,0 1,6 6v38a6,6 0,0 1,-6 6h-18a6,6 0,0 1,-6 -6v-38a6,6 0,0 1,6 -6z"/>
+            </group>
+          </vector>
+          X
+          cat > app/src/main/AndroidManifest.xml <<'X'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <application android:label="Bower Store" android:icon="@drawable/icon" android:theme="@android:style/Theme.Material.NoActionBar">
+              <activity android:name=".Main" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
+                <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          X
+          cat > app/src/main/java/com/bower/store/Main.java <<'X'
+          package com.bower.store;
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.webkit.*;
+          import android.widget.Toast;
+          import com.google.android.gms.auth.api.signin.*;
+          import com.google.android.gms.common.api.ApiException;
+          import org.json.JSONObject;
+
+          public class Main extends Activity {
+            static final String HOME = "https://souiilspc-commits.github.io/Bower-store/";
+            static final String CLIENT = "501604819766-259e6ggdjmcn5g8s1s6quva3v7pimmbm.apps.googleusercontent.com";
+            WebView web;
+            ValueCallback<Uri[]> picker;
+
+            protected void onCreate(Bundle state) {
+              super.onCreate(state);
+              web = new WebView(this);
+              setContentView(web);
+              web.getSettings().setJavaScriptEnabled(true);
+              web.getSettings().setDomStorageEnabled(true);
+              web.addJavascriptInterface(new Bridge(), "Android");
+              web.setWebViewClient(new WebViewClient() {
+                public boolean shouldOverrideUrlLoading(WebView v, String url) {
+                  if (url.startsWith(HOME) && !url.endsWith(".apk")) return false;
+                  try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
+                  catch (Exception e) { toast("No app can open this"); }
+                  return true;
+                }
+              });
+              web.setWebChromeClient(new WebChromeClient() {
+                public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                  if (picker != null) picker.onReceiveValue(null);
+                  picker = cb;
+                  try { startActivityForResult(p.createIntent(), 1); }
+                  catch (Exception e) { picker = null; return false; }
+                  return true;
+                }
+              });
+              web.loadUrl(HOME);
+            }
+            GoogleSignInClient google() {
+              return GoogleSignIn.getClient(this, new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                .requestIdToken(CLIENT).requestEmail().build());
+            }
+            class Bridge {
+              @JavascriptInterface public void googleSignIn() {
+                runOnUiThread(() -> google().signOut().addOnCompleteListener(t -> startActivityForResult(google().getSignInIntent(), 2)));
+              }
+            }
+            void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
+            protected void onActivityResult(int req, int res, Intent data) {
+              super.onActivityResult(req, res, data);
+              if (req == 1 && picker != null) {
+                picker.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
+                picker = null;
+              }
+              if (req == 2) {
+                try {
+                  String token = GoogleSignIn.getSignedInAccountFromIntent(data).getResult(ApiException.class).getIdToken();
+                  web.evaluateJavascript("window.nativeGoogle(" + JSONObject.quote(token) + ")", null);
+                } catch (ApiException e) { toast("Google error " + e.getStatusCode()); }
+              }
+            }
+            public void onBackPressed() {
+              if (web.canGoBack()) web.goBack(); else super.onBackPressed();
+            }
+          }
+          X
+      - run: gradle assembleRelease
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk BowerStore.apk
+          gh release create "v2-${{ github.run_number }}" BowerStore.apk --repo "${{ github.repository }}" --title "Bower Store" --notes "APK"
