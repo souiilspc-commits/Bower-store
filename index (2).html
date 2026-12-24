@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bower Store</title>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--page:#0f1022;--card:#1b1d3a;--panel:#4f579b;--blue:#4f99fd;--ink:#f2f2ff;--muted:#a4a8cc}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{font-family:'Readex Pro',Tahoma,sans-serif;background:var(--page);color:var(--ink)}
+.wrap{max-width:560px;margin:auto;padding:20px}
+#auth{min-height:100vh;display:flex;flex-direction:column;justify-content:center;gap:28px}
+.brand{display:grid;justify-items:center;gap:10px;font-size:1.8rem;font-weight:700;direction:ltr}
+.panel{background:var(--card);border-radius:24px;padding:28px 20px;display:grid;gap:16px;text-align:center;box-shadow:0 8px 30px #4f579b26}
+input{width:100%;padding:14px 18px;border:1px solid #353860;border-radius:14px;background:var(--card);color:var(--ink);font:inherit}
+button,.get{font:inherit;font-weight:700;border:0;border-radius:14px;background:var(--blue);color:#0f1022;padding:13px;cursor:pointer;text-decoration:none;text-align:center}
+.link{background:none;color:var(--muted)}
+#login{display:grid;gap:12px}
+.alt{background:#2b2e55;color:var(--ink)}
+#google{background:var(--card);color:var(--ink);border:1px solid #353860}
+.hero{background:linear-gradient(160deg,#4f579b,#2a2462);color:#fff;border-radius:0 0 28px 28px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+#who{font-size:1.3rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#avatar{width:52px;height:52px;flex:none;border-radius:50%;background:#fff3;display:grid;place-items:center;background-size:cover;cursor:pointer}
+#q{border:0}
+#add{display:block;margin-top:18px;background:var(--card);color:var(--ink);border:1px dashed var(--panel)}
+#list{display:grid;gap:12px;margin:18px 0}
+#admin{display:grid;gap:10px;background:var(--card);border-radius:20px;padding:16px;margin-top:18px}
+.del{background:none;color:#ff8a8a;padding:6px}
+.app{background:var(--card);border-radius:20px;padding:12px;display:flex;align-items:center;gap:14px}
+.ico{width:68px;height:68px;flex:none;border-radius:18px;overflow:hidden;background:linear-gradient(135deg,#7a2cf5,#3db4ff);color:#fff;display:grid;place-items:center;font-size:1.7rem;font-weight:700}
+.ico img{width:100%;height:100%;object-fit:cover}
+.info{flex:1;min-width:0;overflow-wrap:anywhere}
+.info h2{font-size:1rem}
+.info p{font-size:.8rem;color:var(--muted)}
+.app .get{padding:9px 18px;border-radius:99px}
+.foot{display:flex;justify-content:space-between}
+p[role=status]{font-weight:700}
+#msg{margin-top:12px}
+</style>
+</head>
+<body>
+<section id="auth" class="wrap">
+  <div class="brand">
+    <svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#3db4ff"/><stop offset="1" stop-color="#7a2cf5"/></linearGradient></defs><circle cx="44" cy="44" r="42" fill="url(#g)"/><rect x="29" y="19" width="30" height="50" rx="6" fill="none" stroke="#fff" stroke-width="4" transform="rotate(14 44 44)"/></svg>
+    bower store
+  </div>
+  <div class="panel">
+    <h1 data-t="title"></h1>
+    <form id="login">
+      <input id="user" data-p="user" autocomplete="username" pattern="[A-Za-z0-9_]{3,20}" required>
+      <input id="pass" data-p="pass" type="password" autocomplete="current-password" minlength="6" required>
+      <button value="in" data-t="in"></button>
+      <button value="up" data-t="up" class="alt"></button>
+    </form>
+    <button id="google" data-t="google" type="button"></button>
+    <button type="button" class="link lang" data-t="lang"></button>
+    <p id="amsg" role="status"></p>
+  </div>
+</section>
+
+<section id="store" hidden><div class="hero"><div class="wrap">
+  <div class="top">
+    <h1 id="who"></h1>
+    <label id="avatar">👤<input id="pic" type="file" accept="image/*" hidden></label>
+  </div>
+  <input id="q" data-p="search" type="search">
+  </div></div>
+  <div class="wrap">
+  <form id="admin" hidden>
+    <b>إضافة تطبيق (إلك بس)</b>
+    <input name="name" placeholder="اسم التطبيق" maxlength="40" required>
+    <input name="desc" placeholder="وصف قصير" maxlength="100" required>
+    <input name="url" type="url" placeholder="الرابط https://" pattern="https://.+" maxlength="500" required>
+    <label>الصورة: <input id="appimg" type="file" accept="image/*"></label>
+    <button>أضف</button>
+    <p id="adm" role="status"></p>
+  </form>
+  <main id="list"></main>
+  <a class="get" id="add" data-t="add"></a>
+  <p id="msg" role="status"></p>
+  <div class="foot"><button class="link lang" data-t="lang"></button><button class="link" id="out" data-t="out"></button></div>
+</div></section>
+
+<script type="module">
+// للصورة: ارفع ملف مربع على GitHub وحط اسمه في img
+const APPS = [
+  {name:"لحني", img:"lahni.png", desc:"ارفع أغانيك واسمعها", url:"https://souiilspc-commits.github.io/Lahni/lahni.apk"},
+];
+const firebaseConfig = { apiKey:"AIzaSyCNHdggKFLVfmHoPAUdiGZjGsAa-C-Dqjo", authDomain:"login-6f074.firebaseapp.com", projectId:"login-6f074", appId:"1:501604819766:web:9d997184caec1385e54997" };
+
+const T = {
+ ar:{user:"اسم المستخدم (إنجليزي)",pass:"كلمة المرور",in:"دخول",up:"إنشاء حساب",bad:"الاسم أو كلمة المرور غلط.",taken:"الاسم مأخوذ.",title:"تسجيل الدخول",google:"الدخول بحساب جوجل",lang:"/\\ العربية",search:"بحث",add:"✉ ابعت تطبيقك بالإيميل",mail:"اسم التطبيق:\nوصف قصير:\nرابط التطبيق:\n(أرفق صورة مربعة)",name:"اسم التطبيق",desc:"وصف قصير",cat:"القسم",url:"رابط GitHub أو APK (https)",send:"ابعت للمراجعة",out:"تسجيل خروج",get:"افتح",sent:"وصلنا! بطلع بعد الموافقة.",fail:"ما زبط. تأكد من النت وحاول كمان.",off:"فعّل Google والدومين من Firebase."},
+ en:{user:"Username",pass:"Password",in:"Login",up:"Sign up",bad:"Wrong username or password.",taken:"Username is taken.",title:"Sign in",google:"Continue with Google",lang:"/\\ English",search:"Search",add:"✉ Email us your app",mail:"App name:\nShort description:\nApp link:\n(attach a square image)",name:"App name",desc:"Short description",cat:"Category",url:"GitHub or APK link (https)",send:"Send for review",out:"Log out",get:"Open",sent:"Sent! It appears after approval.",fail:"Failed. Check your connection.",off:"Enable Google and the domain in Firebase."}
+};
+const $ = id => document.getElementById(id);
+$("login").onsubmit = e => e.preventDefault();
+let lang = "ar", name = "", photo = "", isAdmin = false, remove = null;
+try{ lang = localStorage.getItem("lang") === "en" ? "en" : "ar"; }catch(e){}
+
+function el(tag, cls, text){
+  const e = document.createElement(tag);
+  e.className = cls; e.textContent = text || "";
+  return e;
+}
+function draw(){
+  const q = $("q").value.trim().toLowerCase();
+  $("list").replaceChildren(...APPS.filter(a => (a.name+" "+a.desc+" "+(a.cat||"")).toLowerCase().includes(q)).map(a => {
+    const card = el("article","app");
+    const ico = el("div","ico",String(a.name).charAt(0)), info = el("div","info");
+    if(a.img){
+      const im = new Image();
+      im.alt = "";
+      im.onload = () => ico.replaceChildren(im);
+      im.src = a.img;
+    }
+    info.append(el("h2","",a.name), el("p","",a.desc));
+    card.append(ico, info);
+    if(String(a.url).startsWith("https://")){
+      const get = el("a","get",T[lang].get);
+      get.href = a.url; get.target = "_blank"; get.rel = "noopener";
+      card.append(get);
+    }
+    if(isAdmin && a.id){
+      const del = el("button","del","🗑");
+      del.setAttribute("aria-label","حذف");
+      del.onclick = () => {
+        if(del.dataset.sure) return remove(a.id);
+        del.dataset.sure = 1; del.textContent = "متأكد؟";
+      };
+      card.append(del);
+    }
+    return card;
+  }));
+}
+function paint(){
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  document.querySelectorAll("[data-t]").forEach(e => e.textContent = T[lang][e.dataset.t]);
+  document.querySelectorAll("[data-p]").forEach(e => { e.placeholder = T[lang][e.dataset.p]; e.setAttribute("aria-label", e.placeholder); });
+  $("add").href = "mailto:souiilspc@gmail.com?subject=" + encodeURIComponent("Bower Store") + "&body=" + encodeURIComponent(T[lang].mail);
+  draw();
+}
+document.querySelectorAll(".lang").forEach(b => b.onclick = () => {
+  lang = lang === "ar" ? "en" : "ar";
+  try{ localStorage.setItem("lang", lang); }catch(e){}
+  paint();
+});
+$("q").oninput = draw;
+paint();
+
+function showPic(){
+  let src = null;
+  try{ src = localStorage.getItem("pic:"+name); }catch(e){}
+  src = src || photo;
+  $("avatar").style.backgroundImage = src ? `url("${src}")` : "";
+  $("avatar").firstChild.textContent = src ? "" : "👤";
+}
+$("pic").onchange = async () => {
+  const file = $("pic").files[0];
+  if(!file) return;
+  const img = await createImageBitmap(file), c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const s = Math.min(img.width, img.height);
+  c.getContext("2d").drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,128,128);
+  try{ localStorage.setItem("pic:"+name, c.toDataURL("image/jpeg",.8)); }catch(e){}
+  showPic();
+};
+
+try{
+  const base = "https://www.gstatic.com/firebasejs/10.12.2/";
+  const {initializeApp} = await import(base+"firebase-app.js");
+  const A = await import(base+"firebase-auth.js");
+  const app = initializeApp(firebaseConfig), auth = A.getAuth(app);
+  const F = await import(base+"firebase-firestore.js");
+  const col = F.collection(F.getFirestore(app), "store");
+  const local = [...APPS];
+  async function load(){
+    const snap = await F.getDocs(col);
+    APPS.splice(0, APPS.length, ...local);
+    snap.forEach(x => APPS.push({...x.data(), id:x.id}));
+    draw();
+  }
+  remove = async id => {
+    try{ await F.deleteDoc(F.doc(col,id)); await load(); }
+    catch(e){ $("adm").textContent = "ما انحذف."; }
+  };
+  $("admin").onsubmit = async e => {
+    e.preventDefault();
+    const form = $("admin"), btn = form.querySelector("button:not([type])");
+    btn.disabled = true; $("adm").textContent = "بضيف...";
+    try{
+      const data = Object.fromEntries(new FormData(form)), file = $("appimg").files[0];
+      if(file){
+        const img = await createImageBitmap(file), c = document.createElement("canvas");
+        c.width = c.height = 144;
+        const side = Math.min(img.width, img.height);
+        c.getContext("2d").drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,144,144);
+        data.img = c.toDataURL("image/jpeg",.85);
+      }
+      await F.addDoc(col, data);
+      form.reset(); $("adm").textContent = "انضاف ✅";
+      await load();
+    }catch(err){ $("adm").textContent = "ما انضاف. تأكد من القواعد والنت."; }
+    btn.disabled = false;
+  };
+
+  window.nativeGoogle = async token => {
+    try{ await A.signInWithCredential(auth, A.GoogleAuthProvider.credential(token)); $("amsg").textContent = ""; }
+    catch(err){ $("amsg").textContent = T[lang].fail + " (" + err.code + ")"; }
+  };
+  $("google").onclick = async () => {
+    if(window.Android) return window.Android.googleSignIn();
+    try{ await A.signInWithPopup(auth, new A.GoogleAuthProvider()); $("amsg").textContent = ""; }
+    catch(err){
+      const off = ["auth/operation-not-allowed","auth/unauthorized-domain","auth/configuration-not-found"];
+      $("amsg").textContent = T[lang][off.includes(err.code) ? "off" : "fail"] + " (" + err.code + ")";
+    }
+  };
+  $("login").onsubmit = async e => {
+    e.preventDefault();
+    const user = $("user").value.toLowerCase(), isNew = e.submitter?.value === "up";
+    const act = isNew ? A.createUserWithEmailAndPassword : A.signInWithEmailAndPassword;
+    try{
+      const cred = await act(auth, user+"@bowerstore.app", $("pass").value);
+      if(isNew){ await A.updateProfile(cred.user, {displayName:user}); $("who").textContent = user; }
+      $("amsg").textContent = ""; $("pass").value = "";
+    }catch(err){
+      const key = {"auth/email-already-in-use":"taken","auth/invalid-credential":"bad","auth/operation-not-allowed":"off"}[err.code] || "fail";
+      $("amsg").textContent = T[lang][key];
+    }
+  };
+  $("out").onclick = () => A.signOut(auth);
+  A.onAuthStateChanged(auth, u => {
+    name = u ? u.uid : ""; photo = u?.photoURL || "";
+    $("auth").hidden = !!u; $("store").hidden = !u;
+    $("who").textContent = u?.displayName || "";
+    isAdmin = !!u && u.emailVerified && u.email === "souiilspc@gmail.com";
+    $("admin").hidden = !isAdmin;
+    if(u) showPic();
+    draw();
+  });
+  await load();
+}catch(err){
+  $("amsg").textContent = $("msg").textContent = T[lang].fail;
+}
+</script>
+</body>
+</html>
