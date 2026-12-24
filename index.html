@@ -27,6 +27,8 @@ button,.get{font:inherit;font-weight:700;border:0;border-radius:14px;background:
 #q{border:0}
 #add{display:block;margin-top:18px;background:var(--card);color:var(--ink);border:1px dashed var(--panel)}
 #list{display:grid;gap:12px;margin:18px 0}
+#admin{display:grid;gap:10px;background:var(--card);border-radius:20px;padding:16px;margin-top:18px}
+.del{background:none;color:#ff8a8a;padding:6px}
 .app{background:var(--card);border-radius:20px;padding:12px;display:flex;align-items:center;gap:14px}
 .ico{width:68px;height:68px;flex:none;border-radius:18px;overflow:hidden;background:linear-gradient(135deg,#7a2cf5,#3db4ff);color:#fff;display:grid;place-items:center;font-size:1.7rem;font-weight:700}
 .ico img{width:100%;height:100%;object-fit:cover}
@@ -67,6 +69,15 @@ p[role=status]{font-weight:700}
   <input id="q" data-p="search" type="search">
   </div></div>
   <div class="wrap">
+  <form id="admin" hidden>
+    <b>إضافة تطبيق (إلك بس)</b>
+    <input name="name" placeholder="اسم التطبيق" maxlength="40" required>
+    <input name="desc" placeholder="وصف قصير" maxlength="100" required>
+    <input name="url" type="url" placeholder="الرابط https://" pattern="https://.+" maxlength="500" required>
+    <label>الصورة: <input id="appimg" type="file" accept="image/*"></label>
+    <button>أضف</button>
+    <p id="adm" role="status"></p>
+  </form>
   <main id="list"></main>
   <a class="get" id="add" data-t="add"></a>
   <p id="msg" role="status"></p>
@@ -86,7 +97,7 @@ const T = {
 };
 const $ = id => document.getElementById(id);
 $("login").onsubmit = e => e.preventDefault();
-let lang = "ar", name = "", photo = "";
+let lang = "ar", name = "", photo = "", isAdmin = false, remove = null;
 try{ lang = localStorage.getItem("lang") === "en" ? "en" : "ar"; }catch(e){}
 
 function el(tag, cls, text){
@@ -111,6 +122,15 @@ function draw(){
       const get = el("a","get",T[lang].get);
       get.href = a.url; get.target = "_blank"; get.rel = "noopener";
       card.append(get);
+    }
+    if(isAdmin && a.id){
+      const del = el("button","del","🗑");
+      del.setAttribute("aria-label","حذف");
+      del.onclick = () => {
+        if(del.dataset.sure) return remove(a.id);
+        del.dataset.sure = 1; del.textContent = "متأكد؟";
+      };
+      card.append(del);
     }
     return card;
   }));
@@ -154,6 +174,38 @@ try{
   const {initializeApp} = await import(base+"firebase-app.js");
   const A = await import(base+"firebase-auth.js");
   const app = initializeApp(firebaseConfig), auth = A.getAuth(app);
+  const F = await import(base+"firebase-firestore.js");
+  const col = F.collection(F.getFirestore(app), "store");
+  const local = [...APPS];
+  async function load(){
+    const snap = await F.getDocs(col);
+    APPS.splice(0, APPS.length, ...local);
+    snap.forEach(x => APPS.push({...x.data(), id:x.id}));
+    draw();
+  }
+  remove = async id => {
+    try{ await F.deleteDoc(F.doc(col,id)); await load(); }
+    catch(e){ $("adm").textContent = "ما انحذف."; }
+  };
+  $("admin").onsubmit = async e => {
+    e.preventDefault();
+    const form = $("admin"), btn = form.querySelector("button:not([type])");
+    btn.disabled = true; $("adm").textContent = "بضيف...";
+    try{
+      const data = Object.fromEntries(new FormData(form)), file = $("appimg").files[0];
+      if(file){
+        const img = await createImageBitmap(file), c = document.createElement("canvas");
+        c.width = c.height = 144;
+        const side = Math.min(img.width, img.height);
+        c.getContext("2d").drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,144,144);
+        data.img = c.toDataURL("image/jpeg",.85);
+      }
+      await F.addDoc(col, data);
+      form.reset(); $("adm").textContent = "انضاف ✅";
+      await load();
+    }catch(err){ $("adm").textContent = "ما انضاف. تأكد من القواعد والنت."; }
+    btn.disabled = false;
+  };
 
   $("google").onclick = async () => {
     try{ await A.signInWithPopup(auth, new A.GoogleAuthProvider()); $("amsg").textContent = ""; }
@@ -180,8 +232,12 @@ try{
     name = u ? u.uid : ""; photo = u?.photoURL || "";
     $("auth").hidden = !!u; $("store").hidden = !u;
     $("who").textContent = u?.displayName || "";
+    isAdmin = !!u && u.emailVerified && u.email === "souiilspc@gmail.com";
+    $("admin").hidden = !isAdmin;
     if(u) showPic();
+    draw();
   });
+  await load();
 }catch(err){
   $("amsg").textContent = $("msg").textContent = T[lang].fail;
 }
